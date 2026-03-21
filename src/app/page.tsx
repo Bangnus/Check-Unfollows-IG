@@ -71,7 +71,7 @@ const Page = () => {
         const blob = await response.blob();
         const imageUrl = URL.createObjectURL(blob);
         setDebugImage(imageUrl);
-        throw new Error("Scraping failed. See screenshot below for details.");
+        throw new Error("Scraping failed. Please check the server logs for more details.");
       }
 
       let result;
@@ -125,16 +125,6 @@ const Page = () => {
                       showIcon 
                       className="rounded-xl border-red-100 bg-red-50"
                     />
-                    {debugImage && (
-                      <div className="text-center">
-                        <Text type="secondary" className="text-xs mb-2 block">Server Screenshot (Debug):</Text>
-                        <img 
-                          src={debugImage} 
-                          alt="Error Screenshot" 
-                          className="w-full rounded-lg border-2 border-red-200 shadow-md"
-                        />
-                      </div>
-                    )}
                   </div>
                 )}
                 

@@ -2,7 +2,7 @@ import { Page } from "puppeteer";
 import { NextRequest, NextResponse } from "next/server";
 import { getPageInstance } from "@/app/browser-instance";
 
-export const maxDuration = 60;
+export const maxDuration = 600;
 export const dynamic = "force-dynamic";
 
 interface InstagramUser {
@@ -72,12 +72,17 @@ async function loginInstagram(
 
     // 🍪 Handle Cookies
     try {
-      const cookieBtn = await page.$x(
-        "//button[contains(text(), 'Allow all cookies') | contains(text(), 'Decline optional cookies') | contains(text(), 'Accept') | contains(text(), 'Allow')]"
-      );
-      if (cookieBtn.length > 0) {
+      const cookieBtnHandle = await page.evaluateHandle(() => {
+        const buttons = Array.from(document.querySelectorAll('button'));
+        return buttons.find(b => {
+          const txt = b.innerText.toLowerCase();
+          return txt.includes('allow all cookies') || txt.includes('accept') || txt.includes('allow') || txt.includes('agree') || txt.includes('ยอมรับ');
+        });
+      });
+      
+      if (cookieBtnHandle && await cookieBtnHandle.asElement()) {
         console.log("🍪 Found cookie button, clicking...");
-        await (cookieBtn[0] as any).click();
+        await (cookieBtnHandle as any).click();
         await delay(2000);
       }
     } catch (e) {}
@@ -87,6 +92,8 @@ async function loginInstagram(
     // ✅ Loop หา Input หลายๆ แบบ (แก้ปัญหาหาช่องไม่เจอ)
     const usernameSelectors = [
       'input[name="username"]',
+      'input[name="email"]', // New selector from user
+      'input[autocomplete="username webauthn"]', // New selector from user
       'input[aria-label="Phone number, username, or email"]',
       'input[aria-label="หมายเลขโทรศัพท์ ชื่อผู้ใช้ หรืออีเมล"]', // ภาษาไทย
       'input[type="text"]',
@@ -103,6 +110,7 @@ async function loginInstagram(
         });
         if (input) {
           console.log(`✅ Found username input: ${selector}`);
+          await input.focus();
           await input.type(username, { delay: 100 });
           foundInput = true;
           break;
@@ -120,19 +128,144 @@ async function loginInstagram(
     }
 
     console.log("⌨️ Typing password...");
-    const passwordSelector = 'input[name="password"]';
-    await page.waitForSelector(passwordSelector, { timeout: 30000 });
-    await page.type(passwordSelector, password, { delay: 100 });
+    // ✅ Loop หา Password Input
+    const passwordSelectors = [
+      'input[name="password"]',
+      'input[name="pass"]', // New selector from user
+      'input[type="password"]',
+    ];
+
+    let foundPassword = false;
+    for (const selector of passwordSelectors) {
+      try {
+        const input = await page.waitForSelector(selector, {
+          timeout: 2000,
+          visible: true,
+        });
+        if (input) {
+          console.log(`✅ Found password input: ${selector}`);
+          await input.focus();
+          await input.type(password, { delay: 100 });
+          foundPassword = true;
+          break;
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    if (!foundPassword) {
+      throw new Error("Could not find password input field.");
+    }
 
     await simulateMouseMovement(page);
 
     console.log("🖱️ Clicking submit...");
-    const submitSelector = 'button[type="submit"]';
-    await page.waitForSelector(submitSelector, { timeout: 30000 });
-    await page.click(submitSelector);
+    // ✅ Loop หาปุ่ม Submit ให้ครอบคลุมมากขึ้น
+    const submitSelectors = [
+      'button[type="submit"]',
+      'div[role="button"]',
+      'div[role="none"]', // From user's snippet
+      'button',
+    ];
 
-    console.log("⏳ Waiting for navigation...");
-    await page.waitForNavigation({ waitUntil: "networkidle2", timeout: 60000 });
+    let foundSubmit = false;
+    for (const selector of submitSelectors) {
+      try {
+        const btn = await page.evaluateHandle((sel) => {
+          // ถ้าเป็น selector ทั่วไป
+          const el = document.querySelector(sel);
+          if (el && (el.textContent?.includes('เข้าสู่ระบบ') || el.textContent?.includes('Log In') || el.getAttribute('type') === 'submit' || el.getAttribute('role') === 'button')) {
+            return el;
+          }
+          
+          // ค้นหาจากข้อความโดยตรงใน spans ถ้าหาไม่เจอ
+          const spans = Array.from(document.querySelectorAll('span'));
+          const loginSpan = spans.find(s => s.innerText.trim() === 'เข้าสู่ระบบ' || s.innerText.trim() === 'Log In');
+          if (loginSpan) return loginSpan.closest('div[role="button"]') || loginSpan.closest('button') || loginSpan;
+          
+          return null;
+        }, selector);
+
+        if (btn) {
+          const isVisible = await page.evaluate(el => {
+            if (!el) return false;
+            const style = window.getComputedStyle(el);
+            return style && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+          }, btn);
+
+          if (isVisible) {
+            console.log(`✅ Found submit button: ${selector}`);
+            // @ts-ignore
+            await page.evaluate((el: any) => el.click(), btn);
+            foundSubmit = true;
+            break;
+          }
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    if (!foundSubmit) {
+      console.log("⌨️ Could not find button clearly, pressing Enter as fallback...");
+      await page.keyboard.press('Enter');
+    }
+
+    console.log("⏳ Waiting for navigation or home elements...");
+    
+    // 🔥 บันไดขั้นที่ 1: รอการเปลี่ยนแปลง URL หรือ Element สำคัญ
+    try {
+      await Promise.race([
+        page.waitForNavigation({ waitUntil: "networkidle2", timeout: 30000 }),
+        page.waitForSelector('svg[aria-label="Home"], svg[aria-label="Direct"], section main', { timeout: 30000 })
+      ]);
+    } catch (e) {
+      console.log("⚠️ Initial wait timed out, checking current state...");
+    }
+
+    // 🔥 บันไดขั้นที่ 2: จัดการหน้า "Save Your Login Info?" (ถ้ามี)
+    try {
+      const saveInfoBtnHandle = await page.evaluateHandle(() => {
+        const buttons = Array.from(document.querySelectorAll('button'));
+        return buttons.find(b => {
+          const txt = b.innerText.toLowerCase();
+          return txt.includes('save info') || txt.includes('บันทึกข้อมูล');
+        });
+      });
+      
+      if (saveInfoBtnHandle && await saveInfoBtnHandle.asElement()) {
+        console.log("💾 Found 'Save Login Info' prompt, clicking...");
+        await (saveInfoBtnHandle as any).click();
+        await delay(3000);
+      } else {
+        const notNowBtnHandle = await page.evaluateHandle(() => {
+          const buttons = Array.from(document.querySelectorAll('button'));
+          return buttons.find(b => {
+            const txt = b.innerText.toLowerCase();
+            return txt.includes('not now') || txt.includes('ภายหลัง');
+          });
+        });
+        if (notNowBtnHandle && await notNowBtnHandle.asElement()) {
+          console.log("💾 Clicking 'Not Now' on Save Info prompt...");
+          await (notNowBtnHandle as any).click();
+          await delay(2000);
+        }
+      }
+    } catch (e) {}
+
+    // 🔥 บันไดขั้นที่ 3: จัดการหน้า "Turn on Notifications?" (ถ้ามี)
+    try {
+      const notNowNotifHandle = await page.evaluateHandle(() => {
+        const buttons = Array.from(document.querySelectorAll('button'));
+        return buttons.find(b => b.innerText.toLowerCase().includes('not now') || b.innerText.includes('ภายหลัง'));
+      });
+      if (notNowNotifHandle && await notNowNotifHandle.asElement()) {
+        console.log("🔔 Clicking 'Not Now' on Notifications prompt...");
+        await (notNowNotifHandle as any).click();
+        await delay(2000);
+      }
+    } catch (e) {}
 
     const pageContent = await page.content();
     if (pageContent.includes("Sorry, your password was incorrect")) {
@@ -146,14 +279,32 @@ async function loginInstagram(
     }
 
     // Verify Login
-    const homeSelector = 'svg[aria-label="Home"]';
-    try {
-      await page.waitForSelector(homeSelector, { timeout: 15000 });
+    const loginVerifySelectors = [
+      'svg[aria-label="Home"]',
+      'svg[aria-label="Direct"]',
+      'svg[aria-label="Explore"]',
+      'img[data-testid="user-avatar"]',
+      'a[href="/explore/"]',
+    ];
+
+    let loginVerified = false;
+    for (const selector of loginVerifySelectors) {
+      try {
+        await page.waitForSelector(selector, { timeout: 5000 });
+        console.log(`✅ Login verified with: ${selector}`);
+        loginVerified = true;
+        break;
+      } catch {
+        continue;
+      }
+    }
+
+    if (loginVerified) {
       return { success: true };
-    } catch {
+    } else {
       return {
         success: false,
-        reason: "Login verification failed (Home icon not found)",
+        reason: "Login verification failed (Key elements not found)",
       };
     }
   } catch (error: any) {
@@ -178,27 +329,58 @@ async function scrapeUsersFromDialog(
   // Render รันได้นาน ให้ 10 นาที
   const TIME_LIMIT = process.env.NODE_ENV === "production" ? 600000 : 300000;
 
-  try {
-    await page.waitForSelector('div[role="dialog"]', { timeout: 10000 });
-  } catch {
+  // Target dialog by multiple methods
+  const dialogSelectors = [
+    'div[role="dialog"]',
+    'div[aria-label="Followers"]',
+    'div[aria-label="Following"]',
+    'div[aria-label="ผู้ติดตาม"]',
+    'div[aria-label="กำลังติดตาม"]',
+    'section[role="dialog"]',
+  ];
+
+  let foundDialog = false;
+  for (const sel of dialogSelectors) {
+    try {
+      await page.waitForSelector(sel, { timeout: 5000 });
+      console.log(`✅ Found dialog: ${sel}`);
+      foundDialog = true;
+      break;
+    } catch { continue; }
+  }
+
+  if (!foundDialog) {
     console.error("❌ Dialog not found!");
     return [];
   }
 
   // Mark scrollable area
   await page.evaluate(() => {
-    const dialog = document.querySelector('div[role="dialog"]');
-    if (dialog) {
+    // Try to find the most likely scrollable container inside the dialog
+    const containers = Array.from(document.querySelectorAll('div[role="dialog"], div[aria-label="Followers"], div[aria-label="Following"], div[aria-label="ผู้ติดตาม"], div[aria-label="กำลังติดตาม"]'));
+    
+    for (const dialog of containers) {
+      if (!dialog) continue;
+      
       const scrollable = Array.from(dialog.querySelectorAll("div")).find(
         (el) => {
           const style = window.getComputedStyle(el);
           return style.overflowY === "auto" || style.overflowY === "scroll";
         }
       );
-      if (scrollable) scrollable.classList.add("custom-scroll-target");
-      else {
-        const list = dialog.querySelector('div[style*="height"]');
-        if (list) list.parentElement?.classList.add("custom-scroll-target");
+      
+      if (scrollable) {
+        scrollable.classList.add("custom-scroll-target");
+        return;
+      }
+    }
+    
+    // Fallback: search for any div with height style that's likely the list container
+    const lists = document.querySelectorAll('div[style*="height"]');
+    for (const list of Array.from(lists)) {
+      if (list.scrollHeight > 500) {
+        list.parentElement?.classList.add("custom-scroll-target");
+        return;
       }
     }
   });
@@ -214,44 +396,49 @@ async function scrapeUsersFromDialog(
       `🔄 Attempt: ${attempts}, Users collected: ${collectedUsers.length}`
     );
 
-    // Wait for links
-    try {
-      await page.waitForFunction(
-        () =>
-          document.querySelectorAll('div[role="dialog"] a[role="link"]')
-            .length > 0,
-        { timeout: 2000 }
-      );
-    } catch {
-      /* ignore */
-    }
-
-    await delay(200 + Math.random() * 200);
+    // Dynamic Wait for links
+    await delay(300 + Math.random() * 300);
 
     // Extract Users
     const users = await page.evaluate((existingUsernames) => {
       const newUsers: InstagramUser[] = [];
       const foundUsernames = new Set(existingUsernames);
-      const links = document.querySelectorAll(
-        'div[role="dialog"] a[role="link"]'
-      );
+      
+      // Selectors for user links in the dialog
+      const linkSelectors = [
+        'div[role="dialog"] a[role="link"]',
+        'div[role="dialog"] a[href]',
+        'span[role="link"] a',
+        'a.x1i10hfl', // Common IG class for links
+      ];
 
-      links.forEach((link) => {
-        const href = link.getAttribute("href");
-        if (!href) return;
-        const username = href.replace(/\//g, "");
-        if (!username || username === "explore" || username === "reels") return;
+      for (const sel of linkSelectors) {
+        const links = document.querySelectorAll(sel);
+        links.forEach((link) => {
+          const href = link.getAttribute("href");
+          if (!href) return;
+          
+          // Instagram usernames are usually /username/
+          // We need to filter out common internal links
+          const parts = href.split('/').filter(p => p !== "");
+          if (parts.length !== 1) return;
+          
+          const username = parts[0];
+          const ignored = ["explore", "reels", "direct", "accounts", "legal", "about"];
+          if (!username || ignored.includes(username)) return;
 
-        if (!foundUsernames.has(username)) {
-          foundUsernames.add(username);
-          newUsers.push({
-            username: username,
-            fullName: "",
-            profilePic: null,
-            profileLink: `https://www.instagram.com/${username}`,
-          });
-        }
-      });
+          if (!foundUsernames.has(username)) {
+            foundUsernames.add(username);
+            newUsers.push({
+              username: username,
+              fullName: "",
+              profilePic: null,
+              profileLink: `https://www.instagram.com/${username}`,
+            });
+          }
+        });
+        if (newUsers.length > 0) break; // If one selector works, stick with it for this cycle
+      }
       return newUsers;
     }, Array.from(collectedUsernames));
 
@@ -269,14 +456,19 @@ async function scrapeUsersFromDialog(
       let scrollContainer = document.querySelector(
         ".custom-scroll-target"
       ) as HTMLElement;
+      
       if (!scrollContainer) {
-        const dialog = document.querySelector('div[role="dialog"]');
-        if (dialog) {
+        const dialogs = document.querySelectorAll('div[role="dialog"], div[aria-label="Followers"], div[aria-label="Following"]');
+        for (const dialog of Array.from(dialogs)) {
           const divs = Array.from(dialog.querySelectorAll("div"));
-          scrollContainer = divs.reduce(
+          const currentScroll = divs.reduce(
             (max, cur) => (cur.scrollHeight > max.scrollHeight ? cur : max),
             divs[0]
           ) as HTMLElement;
+          if (currentScroll && currentScroll.scrollHeight > 300) {
+            scrollContainer = currentScroll;
+            break;
+          }
         }
       }
 
@@ -287,7 +479,7 @@ async function scrapeUsersFromDialog(
 
       let retries = 0;
       while (scrollContainer.scrollHeight === previousHeight && retries < 15) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 150));
         retries++;
       }
       return scrollContainer.scrollHeight > previousHeight;
@@ -295,17 +487,23 @@ async function scrapeUsersFromDialog(
 
     if (!scrollSuccess) {
       // Fallback: Mouse Wheel
-      const dialogBox = await page.$('div[role="dialog"]');
+      const dialogBox = await page.evaluateHandle(() => {
+        return document.querySelector('div[role="dialog"]') || 
+               document.querySelector('div[aria-label="Followers"]') || 
+               document.querySelector('div[aria-label="Following"]');
+      });
+      
       if (dialogBox) {
+        // @ts-ignore
         const box = await dialogBox.boundingBox();
         if (box) {
           await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-          await page.mouse.wheel({ deltaY: 1000 });
-          await delay(500);
+          await page.mouse.wheel({ deltaY: 1200 });
+          await delay(600);
         }
       }
     } else {
-      await delay(200);
+      await delay(300);
     }
 
     const newUserCount = collectedUsers.length;
@@ -315,8 +513,8 @@ async function scrapeUsersFromDialog(
       attemptNoNewUsers = 0;
     }
 
-    if (attemptNoNewUsers >= 5) {
-      console.log("📌 No new users loaded for 5 attempts, stopping...");
+    if (attemptNoNewUsers >= 8) { // Increased tolerance
+      console.log("📌 No new users loaded for 8 attempts, stopping...");
       break;
     }
     previousUsersCount = newUserCount;
@@ -329,9 +527,11 @@ async function closeDialog(page: Page) {
     console.log("❎ Closing dialog...");
     await page.evaluate(() => {
       const closeBtn =
-        document.querySelector(
-          'div[role="dialog"] button[aria-label="Close"]'
-        ) || document.querySelector('div[role="dialog"] button');
+        document.querySelector('div[role="dialog"] button[aria-label="Close"]') || 
+        document.querySelector('div[role="dialog"] [aria-label="Close"]') ||
+        document.querySelector('div[role="dialog"] svg[aria-label="Close"]') ||
+        document.querySelector('button svg[aria-label="Close"]')?.parentElement;
+        
       if (closeBtn) (closeBtn as HTMLElement).click();
     });
     await delay(1000);
@@ -353,17 +553,40 @@ async function scrapeUserList(
       timeout: 30000,
     });
 
-    const linkSelector = `a[href*="/${type}"]`;
-    try {
-      await page.waitForSelector(linkSelector, { timeout: 5000 });
-    } catch {
-      console.error(`❌ Could not find link for ${type}.`);
-      return [];
+    // Flexible link selector
+    const linkSelectors = [
+      `a[href*="/${type}"]`,
+      `a[href*="/${clientuser}/${type}"]`,
+      `span[aria-label*="${type === 'followers' ? 'followers' : 'following'}"]`,
+    ];
+
+    let clicked = false;
+    for (const sel of linkSelectors) {
+      try {
+        await page.waitForSelector(sel, { timeout: 5000 });
+        console.log(`✅ Clicking ${type} link: ${sel}`);
+        await page.click(sel);
+        clicked = true;
+        break;
+      } catch { continue; }
     }
 
-    await page.click(linkSelector);
-    await page.waitForSelector('div[role="dialog"]', { timeout: 10000 });
-    await delay(1000);
+    if (!clicked) {
+        console.error(`❌ Could not find link for ${type}.`);
+        return [];
+    }
+
+    // Wait for any dialog to appear
+    try {
+        await page.waitForFunction(() => {
+            return !!(document.querySelector('div[role="dialog"]') || document.querySelector('div[aria-label="Followers"]') || document.querySelector('div[aria-label="Following"]'));
+        }, { timeout: 10000 });
+    } catch {
+        console.error(`❌ Dialog did not appear for ${type}.`);
+        return [];
+    }
+
+    await delay(1200);
 
     const users = await scrapeUsersFromDialog(page, startTime);
     await closeDialog(page);
@@ -406,8 +629,8 @@ export const POST = async (req: NextRequest) => {
       // 📸 Screenshot logic for Login Failure
       if (page && !page.isClosed()) {
         try {
-          const screenshotBuffer = await page.screenshot();
-          await page.close();
+          const screenshotBuffer = await page.screenshot({ fullPage: true });
+          // Optionally, don't close here if we want to debug, but for production we should
           return new Response(screenshotBuffer as any, {
             status: 401,
             headers: { "Content-Type": "image/png" },
@@ -427,7 +650,7 @@ export const POST = async (req: NextRequest) => {
       targetUser,
       startTime
     );
-    await delay(1000);
+    await delay(1500);
 
     const followers = await scrapeUserList(
       page,
@@ -465,7 +688,7 @@ export const POST = async (req: NextRequest) => {
     if (page && !page.isClosed()) {
       try {
         const screenshotBuffer = await page.screenshot({ fullPage: true });
-        await page.browser().close();
+        await page.close();
         return new Response(screenshotBuffer as any, {
           status: 500,
           headers: { "Content-Type": "image/png" },

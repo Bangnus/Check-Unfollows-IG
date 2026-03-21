@@ -20,7 +20,7 @@ let refreshInterval: NodeJS.Timeout | null = null;
 const USER_AGENT_LINUX =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 const USER_AGENT_WINDOWS =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
 
 export const getBrowserInstance = async (): Promise<Browser> => {
   // รีเฟรช session ถ้าไม่มีการใช้งานนานเกิน 3 ชม.
@@ -51,12 +51,9 @@ export const getBrowserInstance = async (): Promise<Browser> => {
             "--window-size=1920,1080", // บังคับจอใหญ่
             "--start-maximized",
             `--user-agent=${USER_AGENT_LINUX}`,
-            ...(config.PROXY_SERVER
-              ? [`--proxy-server=${config.PROXY_SERVER}`]
-              : []),
+            "--ignore-certificate-errors",
           ],
           defaultViewport: { width: 1920, height: 1080 },
-          ignoreHTTPSErrors: true,
         });
       } else {
         // Fallback: กรณีรันบน Vercel (ต้องใช้ @sparticuz/chromium)
@@ -92,12 +89,9 @@ export const getBrowserInstance = async (): Promise<Browser> => {
           "--disable-setuid-sandbox",
           "--window-size=1920,1080",
           `--user-agent=${USER_AGENT_WINDOWS}`,
-          ...(config.PROXY_SERVER
-            ? [`--proxy-server=${config.PROXY_SERVER}`]
-            : []),
+          "--ignore-certificate-errors",
         ],
         defaultViewport: { width: 1920, height: 1080 },
-        ignoreHTTPSErrors: true,
       });
     }
 
