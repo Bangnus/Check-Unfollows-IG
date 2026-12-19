@@ -40,8 +40,8 @@ const RESULT_TABS: readonly {
   },
   {
     key: "fans",
-    label: "เขาฟอลเราฝ่ายเดียว",
-    shortLabel: "แฟนคลับ",
+    label: "ไม่ได้ติดตามกลับ",
+    shortLabel: "ไม่ได้ติดตามกลับ",
     colorVar: "var(--accent-blue)",
   },
 ];
@@ -1111,7 +1111,7 @@ export default function Page() {
                           backgroundColor: active ? "var(--surface-sheet)" : "var(--surface-ground)",
                         }}
                       >
-                        <span className="sm:hidden truncate max-w-full">{tab.shortLabel}</span>
+                        <span className="sm:hidden leading-tight text-center">{tab.shortLabel}</span>
                         <span className="hidden sm:inline truncate">{tab.label}</span>
                         <span
                           className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full tabular-nums font-semibold"

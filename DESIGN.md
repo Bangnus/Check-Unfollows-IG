@@ -28,7 +28,7 @@ A calm, high-contrast working surface modeled on a photographer's light-table pr
 
 ## Layout & Responsive Breakpoints
 
-- **Mobile (`375px`):** Single-column shell, compact tab labels (`อัปโหลดไฟล์` / `เช็คทันที`, `ไม่ฟอลกลับ` / `ฟอลกัน` / `แฟนคลับ`) that fit without horizontal scroll, `flex-wrap` proportion legend, and minimum `44×44px` touch targets on every control.
+- **Mobile (`375px`):** Single-column shell, compact tab labels (`อัปโหลดไฟล์` / `เช็คทันที`, `ไม่ฟอลกลับ` / `ฟอลกัน` / `ไม่ได้ติดตามกลับ`) that fit without horizontal scroll, `flex-wrap` proportion legend, and minimum `44×44px` touch targets on every control.
 - **Tablet (`768px`):** Full tab labels inside `max-w-3xl` (upload) / `max-w-5xl` (results), visible row numbers (`001`, `002`, ...).
 - **Desktop (`1024px`–`1440px`):** Results view expands to a balanced 2-column layout (`lg:grid-cols-[320px_1fr]`) with a sticky Proportion Proof Summary on the left and the Contact-Sheet Proof List on the right.
 
