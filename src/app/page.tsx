@@ -28,8 +28,8 @@ const RESULT_TABS: readonly {
 }[] = [
   {
     key: "notFollowingBack",
-    label: "ไม่ฟอลกลับ",
-    shortLabel: "ไม่ฟอลกลับ",
+    label: "เขาไม่ฟอลเรา",
+    shortLabel: "เขาไม่ฟอล",
     colorVar: "var(--accent-rose)",
   },
   {
@@ -40,8 +40,8 @@ const RESULT_TABS: readonly {
   },
   {
     key: "fans",
-    label: "ไม่ได้ติดตามกลับ",
-    shortLabel: "ไม่ได้ติดตามกลับ",
+    label: "เราไม่ฟอลเขา",
+    shortLabel: "เราไม่ฟอล",
     colorVar: "var(--accent-blue)",
   },
 ];
