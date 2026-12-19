@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AnalysisResult,
   InstagramUser,
@@ -415,16 +416,30 @@ export default function Page() {
             </span>
           </div>
 
-          <div
-            className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border shrink-0"
-            style={{
-              backgroundColor: "var(--surface-sheet)",
-              borderColor: "var(--line-hairline)",
-              color: "var(--ink-secondary)",
-            }}
-          >
-            <IconShieldLock className="w-3.5 h-3.5" />
-            <span style={{ color: "var(--accent-green)" }}>ในเครื่อง 100%</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/guide"
+              className="min-h-[44px] px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold inline-flex items-center transition-colors proof-btn-ghost"
+              style={{
+                backgroundColor: "var(--surface-sheet)",
+                borderColor: "var(--line-hairline)",
+                color: "var(--ink-primary)",
+              }}
+            >
+              วิธีใช้งาน
+            </Link>
+
+            <div
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border shrink-0"
+              style={{
+                backgroundColor: "var(--surface-sheet)",
+                borderColor: "var(--line-hairline)",
+                color: "var(--ink-secondary)",
+              }}
+            >
+              <IconShieldLock className="w-3.5 h-3.5" />
+              <span style={{ color: "var(--accent-green)" }}>ในเครื่อง 100%</span>
+            </div>
           </div>
         </div>
       </header>
