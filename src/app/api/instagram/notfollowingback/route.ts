@@ -160,56 +160,88 @@ async function loginInstagram(
 
     await simulateMouseMovement(page);
 
-    console.log("🖱️ Clicking submit...");
-    // ✅ Loop หาปุ่ม Submit ให้ครอบคลุมมากขึ้น
-    const submitSelectors = [
-      'button[type="submit"]',
-      'div[role="button"]',
-      'div[role="none"]', // From user's snippet
-      'button',
-    ];
+    // 🔥 บันไดขั้นที่ 0.5: ลองกด Enter ทันทีหลังจากพิมพ์รหัสผ่าน (วิธีนี้มักจะได้ผลที่สุด)
+    console.log("⌨️ Pressing Enter on password field...");
+    await page.keyboard.press('Enter');
+    await delay(2000);
 
-    let foundSubmit = false;
-    for (const selector of submitSelectors) {
-      try {
-        const btn = await page.evaluateHandle((sel) => {
-          // ถ้าเป็น selector ทั่วไป
-          const el = document.querySelector(sel);
-          if (el && (el.textContent?.includes('เข้าสู่ระบบ') || el.textContent?.includes('Log In') || el.getAttribute('type') === 'submit' || el.getAttribute('role') === 'button')) {
-            return el;
+    // ตรวจสอบเบื้องต้นว่าไปหน้าถัดไปหรือยัง ถ้าไปแล้วข้ามการคลิกปุ่ม
+    const isStillOnLoginPage = await page.evaluate(() => {
+      const inputs = document.querySelectorAll('input[name="password"], input[name="pass"]');
+      return inputs.length > 0;
+    });
+
+    if (isStillOnLoginPage) {
+      console.log("🖱️ Still on login page, trying to click submit button...");
+      // ✅ Loop หาปุ่ม Submit ให้ครอบคลุมที่สุด
+      const submitSelectors = [
+        'button[type="submit"]',
+        'div[role="button"]',
+        'div[role="none"]',
+        'button',
+        'a[role="button"]',
+      ];
+
+      let foundSubmit = false;
+      for (const selector of submitSelectors) {
+        try {
+          const btn = await page.evaluateHandle((sel) => {
+            // ค้นหาโดยเนื้อหาข้อความ (ครอบคลุมทั้ง Thai และ English)
+            const findByText = (text: string) => {
+              const allElements = document.querySelectorAll('*');
+              return Array.from(allElements).find(el => {
+                const isCorrectTag = ['DIV', 'BUTTON', 'SPAN', 'A'].includes(el.tagName);
+                return isCorrectTag && el.textContent?.trim() === text;
+              });
+            };
+
+            const targetTexts = ['เข้าสู่ระบบ', 'Log In', 'Log in', 'Login'];
+            for (const text of targetTexts) {
+              const el = findByText(text);
+              if (el) {
+                // เดินย้อนกลับขึ้นไปหา element ที่น่าจะเป็นปุ่มจริงๆ (เช่น มี role button หรือเป็นปุ่ม)
+                return el.closest('button') || el.closest('div[role="button"]') || el.closest('a[role="button"]') || el;
+              }
+            }
+
+            // ถ้าหาจากข้อความไม่เจอ ให้ลองหาจาก selector มาตรฐาน
+            const el = document.querySelector(sel);
+            if (el && (el.getAttribute('type') === 'submit' || el.getAttribute('role') === 'button')) {
+              return el;
+            }
+            
+            return null;
+          }, selector);
+
+          if (btn) {
+            const isVisible = await page.evaluate(el => {
+              if (!el) return false;
+              const style = window.getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return style && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0' && rect.width > 0 && rect.height > 0;
+            }, btn);
+
+            if (isVisible) {
+              console.log(`✅ Found submit button: ${selector}`);
+              // @ts-ignore
+              await page.evaluate((el: any) => {
+                el.focus();
+                el.click();
+              }, btn);
+              foundSubmit = true;
+              break;
+            }
           }
-          
-          // ค้นหาจากข้อความโดยตรงใน spans ถ้าหาไม่เจอ
-          const spans = Array.from(document.querySelectorAll('span'));
-          const loginSpan = spans.find(s => s.innerText.trim() === 'เข้าสู่ระบบ' || s.innerText.trim() === 'Log In');
-          if (loginSpan) return loginSpan.closest('div[role="button"]') || loginSpan.closest('button') || loginSpan;
-          
-          return null;
-        }, selector);
-
-        if (btn) {
-          const isVisible = await page.evaluate(el => {
-            if (!el) return false;
-            const style = window.getComputedStyle(el);
-            return style && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
-          }, btn);
-
-          if (isVisible) {
-            console.log(`✅ Found submit button: ${selector}`);
-            // @ts-ignore
-            await page.evaluate((el: any) => el.click(), btn);
-            foundSubmit = true;
-            break;
-          }
+        } catch (err) {
+          console.warn(`⚠️ Error finding button with ${selector}:`, err);
+          continue;
         }
-      } catch {
-        continue;
       }
-    }
 
-    if (!foundSubmit) {
-      console.log("⌨️ Could not find button clearly, pressing Enter as fallback...");
-      await page.keyboard.press('Enter');
+      if (!foundSubmit) {
+        console.log("⌨️ Reached limit, pressing Enter as final fallback...");
+        await page.keyboard.press('Enter');
+      }
     }
 
     console.log("⏳ Waiting for navigation or home elements...");
@@ -606,8 +638,8 @@ export const POST = async (req: NextRequest) => {
   try {
     console.log("API Request Received");
     const body = await req.json();
-    console.log("📦 Request Body:", body);
     const { username, password, clientuser } = body;
+    console.log("📦 Request received for:", clientuser || username);
 
     const targetUser = clientuser || username;
 

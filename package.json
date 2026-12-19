@@ -16,6 +16,7 @@
     "@tailwindcss/postcss": "^4.0.17",
     "antd": "^5.24.5",
     "dotenv": "^16.4.7",
+    "jszip": "^3.10.2",
     "next": "15.2.4",
     "postcss": "^8.5.3",
     "puppeteer": "^24.4.0",

@@ -1,6 +1,117 @@
 @import "tailwindcss";
 
-html, body {
-  height: 100%;
-  margin: 0;
+:root {
+  --surface-ground: #faf8f5;
+  --surface-sheet: #ffffff;
+  --surface-subtle: #f3f0ea;
+  --surface-rose-tint: #fff1f2;
+  --surface-blue-tint: #eff6ff;
+  --surface-green-tint: #f0fdf4;
+
+  --ink-primary: #141413;
+  --ink-secondary: #57534e;
+  --ink-muted: #78716c;
+
+  --accent-rose: #e11d48;
+  --accent-rose-hover: #be123c;
+  --accent-blue: #2563eb;
+  --accent-blue-hover: #1d4ed8;
+  --accent-green: #15803d;
+
+  --line-hairline: #e7e5e0;
+  --line-strong: #d6d3cd;
+  --line-rose: #fecdd3;
+
+  --radius-sheet: 16px;
+  --radius-control: 12px;
+  --radius-pill: 9999px;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-ground);
+    color: var(--ink-primary);
+    font-family: var(--font-inter), var(--font-noto-thai), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100%;
+    margin: 0;
+    background-color: var(--surface-ground);
+    color: var(--ink-primary);
+    line-height: 1.55;
+  }
+
+  ::selection {
+    background-color: #ffe4e6;
+    color: #881337;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent-rose);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-rose);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+/* Custom subtle scrollbars matching Light-Table Proof */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-ground);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Authored proof-sheet reveal transition */
+@keyframes proofReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-proof-reveal {
+  animation: proofReveal 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-proof-reveal {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

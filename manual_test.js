@@ -5,8 +5,8 @@ async function testAPI() {
     
     // Replace with your actual credentials
     const payload = {
-        username: "anxs_ov", 
-        password: "anxs_ov12345",
+        username: "YOUR_USERNAME", 
+        password: "YOUR_PASSWORD",
         // clientuser: "TARGET_USERNAME" // Optional: defaults to username if not provided
     };
 
