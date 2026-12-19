@@ -1,37 +1,92 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+
   --surface-ground: #faf8f5;
+  --surface-header: rgba(250, 248, 245, 0.92);
   --surface-sheet: #ffffff;
   --surface-subtle: #f3f0ea;
+  --surface-hover: #f7f4ef;
+  --surface-code: rgba(20, 20, 19, 0.06);
+  --surface-badge-idle: rgba(20, 20, 19, 0.06);
   --surface-rose-tint: #fff1f2;
   --surface-blue-tint: #eff6ff;
   --surface-green-tint: #f0fdf4;
 
   --ink-primary: #141413;
   --ink-secondary: #57534e;
-  --ink-muted: #78716c;
+  --ink-muted: #6e6862;
+  --ink-on-accent: #ffffff;
+  --ink-rose-strong: #9f1239;
 
   --accent-rose: #e11d48;
   --accent-rose-hover: #be123c;
-  --accent-blue: #2563eb;
-  --accent-blue-hover: #1d4ed8;
+  --accent-blue: #1d4ed8;
+  --accent-blue-hover: #1e40af;
   --accent-green: #15803d;
+  --accent-green-bright: #4ade80;
 
   --line-hairline: #e7e5e0;
   --line-strong: #d6d3cd;
   --line-rose: #fecdd3;
+
+  --selection-bg: #ffe4e6;
+  --selection-ink: #881337;
+
+  --shadow-active-tab: 0 1px 2px rgba(20, 20, 19, 0.08);
+  --shadow-toast: 0 8px 24px rgba(20, 20, 19, 0.16);
 
   --radius-sheet: 16px;
   --radius-control: 12px;
   --radius-pill: 9999px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --surface-ground: #121210;
+    --surface-header: rgba(18, 18, 16, 0.9);
+    --surface-sheet: #1b1b18;
+    --surface-subtle: #252420;
+    --surface-hover: #22211d;
+    --surface-code: rgba(250, 248, 245, 0.1);
+    --surface-badge-idle: rgba(250, 248, 245, 0.08);
+    --surface-rose-tint: #351520;
+    --surface-blue-tint: #15233b;
+    --surface-green-tint: #112a1c;
+
+    --ink-primary: #f5f3ee;
+    --ink-secondary: #c2bdb4;
+    --ink-muted: #9c968d;
+    --ink-on-accent: #ffffff;
+    --ink-rose-strong: #fda4af;
+
+    --accent-rose: #f43f5e;
+    --accent-rose-hover: #fb7185;
+    --accent-blue: #60a5fa;
+    --accent-blue-hover: #93c5fd;
+    --accent-green: #4ade80;
+    --accent-green-bright: #4ade80;
+
+    --line-hairline: #2e2d28;
+    --line-strong: #424039;
+    --line-rose: #6e2337;
+
+    --selection-bg: #6e2337;
+    --selection-ink: #ffe4e6;
+
+    --shadow-active-tab: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-toast: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+}
+
 @layer base {
   html {
     background-color: var(--surface-ground);
     color: var(--ink-primary);
-    font-family: "Inter", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+    font-family: "Anuphan", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
@@ -46,8 +101,8 @@
   }
 
   ::selection {
-    background-color: #ffe4e6;
-    color: #881337;
+    background-color: var(--selection-bg);
+    color: var(--selection-ink);
   }
 
   input,
@@ -85,6 +140,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.proof-row:hover {
+  background-color: var(--surface-hover);
+}
+
+.proof-btn-ghost:hover {
+  background-color: var(--surface-hover);
+}
+
+.proof-btn-rose:hover {
+  background-color: var(--accent-rose-hover);
+}
+
 /* Authored proof-sheet reveal transition */
 @keyframes proofReveal {
   from {
@@ -108,10 +175,7 @@
   .animate-proof-reveal {
     animation: none;
   }
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .motion-bar {
+    transition-property: none;
   }
 }

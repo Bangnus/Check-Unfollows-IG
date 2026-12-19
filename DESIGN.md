@@ -2,41 +2,42 @@
 
 ## Visual World: Light-Table Proof (Contact Sheet)
 
-A calm, high-contrast working surface modeled on a photographer's light-table proof sheet. Warm studio ground (`#FAF8F5`) holds crisp white working sheets (`#FFFFFF`) bounded by single hairline borders (`#E7E5E0`), with rose-vermilion proof ink (`#E11D48`) marking non-followers and primary actions, engagement blue (`#2563EB`) for outbound profile links, and emerald (`#15803D`) for mutuals.
+A calm, high-contrast working surface modeled on a photographer's light-table proof sheet. Supports both **Light** (`#FAF8F5` ground / `#FFFFFF` sheet) and **Dark** (`#121210` ground / `#1B1B18` sheet) via `prefers-color-scheme`, bounded by single hairline borders (`--line-hairline`), with rose-vermilion proof ink (`--accent-rose`) marking non-followers and primary actions, engagement blue (`--accent-blue`) for outbound profile links, and emerald (`--accent-green`) for mutuals.
 
 ## Color Tokens (`src/app/globals.css`)
 
-| Role | Token | Value | Usage |
-| :--- | :--- | :--- | :--- |
-| Ground | `--surface-ground` | `#FAF8F5` | Page canvas, dropzone resting state, search input ground |
-| Working Sheet | `--surface-sheet` | `#FFFFFF` | Primary mode container, proportion summary, contact-sheet list |
-| Subtle Surface | `--surface-subtle` | `#F3F0EA` | Segmented tab track, proportion bar track |
-| Primary Ink | `--ink-primary` | `#141413` | Headings, usernames, primary counts |
-| Secondary Ink | `--ink-secondary` | `#57534E` | Descriptions, metadata, inactive tabs |
-| Muted Ink | `--ink-muted` | `#78716C` | Row index numbers (`001`), search icon |
-| Proof Rose (Primary) | `--accent-rose` | `#E11D48` | Primary CTA, non-follower count & proportion segment, focus ring |
-| Engagement Blue | `--accent-blue` | `#2563EB` | Outbound profile links, follower count, fans badge |
-| Mutual Emerald | `--accent-green` | `#15803D` | Mutual count & proportion segment, local-privacy shield |
-| Hairline Border | `--line-hairline` | `#E7E5E0` | Sheet borders, row dividers |
-| Strong Border | `--line-strong` | `#D6D3CD` | Dropzone dashed border, secondary buttons, textarea |
+| Role | Token | Light | Dark | Usage |
+| :--- | :--- | :--- | :--- | :--- |
+| Ground | `--surface-ground` | `#FAF8F5` | `#121210` | Page canvas, dropzone resting state, search input ground |
+| Working Sheet | `--surface-sheet` | `#FFFFFF` | `#1B1B18` | Primary mode container, proportion summary, contact-sheet list |
+| Subtle Surface | `--surface-subtle` | `#F3F0EA` | `#252420` | Segmented tab track, proportion bar track |
+| Primary Ink | `--ink-primary` | `#141413` | `#F5F3EE` | Headings, usernames, primary counts |
+| Secondary Ink | `--ink-secondary` | `#57534E` | `#C2BDB4` | Descriptions, metadata, inactive tabs |
+| Muted Ink | `--ink-muted` | `#6E6862` | `#9C968D` | Row index numbers (`001`), search icon |
+| Proof Rose (Primary) | `--accent-rose` | `#E11D48` | `#F43F5E` | Primary CTA, non-follower count & proportion segment, focus ring |
+| Engagement Blue | `--accent-blue` | `#1D4ED8` | `#60A5FA` | Outbound profile links, follower count, fans badge |
+| Mutual Emerald | `--accent-green` | `#15803D` | `#4ADE80` | Mutual count & proportion segment, local-privacy shield |
+| Hairline Border | `--line-hairline` | `#E7E5E0` | `#2E2D28` | Sheet borders, row dividers |
+| Strong Border | `--line-strong` | `#D6D3CD` | `#424039` | Dropzone dashed border, secondary buttons, textarea |
 
 ## Typography (`src/app/layout.tsx`)
 
-- **Primary Stack:** `Inter` (Latin/usernames) + `Noto Sans Thai` (Thai UI copy), loaded via `next/font/google` (`display: swap`).
+- **Primary Stack:** `Anuphan` (native Thai + Latin geometric-humanist typeface from Google Fonts, Cadson Demak) with `Noto Sans Thai` and system fallbacks.
 - **Tabular Data:** `.tabular-nums` (`font-variant-numeric: tabular-nums`) applied to all statistics, percentages, pagination counters, and contact-sheet row indices (`001`, `002`, ...).
 - **Monospace:** Used strictly for code tokens (`Check IG`, `.zip`, JSON paste input), never as decorative typography.
 
-## Layout & Elevation
+## Layout & Responsive Breakpoints
 
-- Single-column mobile-first utility shell (`max-w-3xl`), sticky top utility bar (`h-16`) with brand mark and `ในเครื่อง 100%` trust badge.
-- Elevation declared once via `1px solid var(--line-hairline)` on `--surface-sheet` (`16px` radius). No nested cards, no purple/violet gradients, no kickers above headings.
-- Minimum `44×44px` touch targets on all buttons, tabs, inputs, and pagination controls.
+- **Mobile (`375px`):** Single-column shell, compact tab labels (`อัปโหลดไฟล์` / `เช็คทันที`, `ไม่ฟอลกลับ` / `ฟอลกัน` / `แฟนคลับ`) that fit without horizontal scroll, `flex-wrap` proportion legend, and minimum `44×44px` touch targets on every control.
+- **Tablet (`768px`):** Full tab labels inside `max-w-3xl` (upload) / `max-w-5xl` (results), visible row numbers (`001`, `002`, ...).
+- **Desktop (`1024px`–`1440px`):** Results view expands to a balanced 2-column layout (`lg:grid-cols-[320px_1fr]`) with a sticky Proportion Proof Summary on the left and the Contact-Sheet Proof List on the right.
+
+## Accessibility & Performance
+
+- Full WAI-ARIA Tabs pattern (`role="tablist"`, `role="tab"`, `aria-controls`, `role="tabpanel"`, `aria-labelledby`, `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard navigation).
+- `UserAvatar` uses `loading="lazy"`, `decoding="async"`, explicit `width`/`height`, and `onError` fallback to the initial-letter badge when expired Instagram CDN URLs fail.
+- `prefers-reduced-motion: reduce` disables entrance slide and smooth-scroll while keeping instant color/opacity state feedback intact.
 
 ## Signature Move
 
-- **Calibrated Proportion Proof Bar:** A horizontal dual-segment bar (`--accent-green` Mutual vs `--accent-rose` Not Following Back) placed directly above the 3-column tabular summary and numbered contact-sheet user rows (`001`, `002`, ...).
-
-## Browser Surfaces & Motion
-
-- Custom `::selection` (`#FFE4E6` / `#881337`), `caret-color: var(--accent-rose)`, `:focus-visible` 2px rose outline, and subtle warm-stone scrollbars.
-- Single authored reveal transition (`.animate-proof-reveal`, `260ms cubic-bezier(0.16, 1, 0.3, 1)`), fully disabled under `prefers-reduced-motion: reduce`.
+- **Calibrated Proportion Proof Bar:** A horizontal dual-segment bar (`--accent-green` Mutual vs `--accent-rose` Not Following Back) placed above the 3-column tabular summary and numbered contact-sheet user rows (`001`, `002`, ...).

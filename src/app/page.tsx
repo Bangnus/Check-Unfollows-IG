@@ -14,6 +14,37 @@ type ResultTab = "notFollowingBack" | "mutual" | "fans";
 
 const PAGE_SIZE = 20;
 
+const MODE_TABS: readonly { key: ModeTab; label: string; shortLabel: string }[] = [
+  { key: "upload", label: "อัปโหลด .zip / .json", shortLabel: "อัปโหลดไฟล์" },
+  { key: "instant", label: "เช็คทันที (ไม่ต้องรอ Export)", shortLabel: "เช็คทันที" },
+];
+
+const RESULT_TABS: readonly {
+  key: ResultTab;
+  label: string;
+  shortLabel: string;
+  colorVar: string;
+}[] = [
+  {
+    key: "notFollowingBack",
+    label: "ไม่ฟอลกลับ",
+    shortLabel: "ไม่ฟอลกลับ",
+    colorVar: "var(--accent-rose)",
+  },
+  {
+    key: "mutual",
+    label: "ฟอลกันและกัน",
+    shortLabel: "ฟอลกัน",
+    colorVar: "var(--accent-green)",
+  },
+  {
+    key: "fans",
+    label: "เขาฟอลเราฝ่ายเดียว",
+    shortLabel: "แฟนคลับ",
+    colorVar: "var(--accent-blue)",
+  },
+];
+
 function formatThaiDate(timestamp?: number): string | null {
   if (!timestamp) return null;
   try {
@@ -24,6 +55,30 @@ function formatThaiDate(timestamp?: number): string | null {
     });
   } catch {
     return null;
+  }
+}
+
+function handleTabKeyDown<T extends string>(
+  e: React.KeyboardEvent<HTMLButtonElement>,
+  keys: readonly T[],
+  currentKey: T,
+  onSelect: (key: T) => void,
+  idPrefix: string
+) {
+  const index = keys.indexOf(currentKey);
+  if (index === -1) return;
+
+  let nextIndex: number | null = null;
+  if (e.key === "ArrowRight") nextIndex = (index + 1) % keys.length;
+  else if (e.key === "ArrowLeft") nextIndex = (index - 1 + keys.length) % keys.length;
+  else if (e.key === "Home") nextIndex = 0;
+  else if (e.key === "End") nextIndex = keys.length - 1;
+
+  if (nextIndex !== null) {
+    e.preventDefault();
+    const nextKey = keys[nextIndex];
+    onSelect(nextKey);
+    document.getElementById(`${idPrefix}-tab-${nextKey}`)?.focus();
   }
 }
 
@@ -138,8 +193,62 @@ function BrandMark() {
       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="3" width="18" height="18" rx="5" />
         <circle cx="12" cy="12" r="4" />
-        <circle cx="17.5" cy="6.5" r="1.2" fill="#E11D48" stroke="none" />
+        <circle cx="17.5" cy="6.5" r="1.2" fill="var(--accent-rose)" stroke="none" />
       </svg>
+    </span>
+  );
+}
+
+function UserAvatar({
+  username,
+  profilePic,
+  tone,
+}: {
+  username: string;
+  profilePic?: string | null;
+  tone: ResultTab;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (profilePic && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={profilePic}
+        alt={`รูปโปรไฟล์ของ ${username}`}
+        width={40}
+        height={40}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="w-10 h-10 rounded-full object-cover shrink-0 border"
+        style={{ borderColor: "var(--line-hairline)" }}
+      />
+    );
+  }
+
+  const bgVar =
+    tone === "notFollowingBack"
+      ? "var(--surface-rose-tint)"
+      : tone === "mutual"
+        ? "var(--surface-green-tint)"
+        : "var(--surface-blue-tint)";
+
+  const colorVar =
+    tone === "notFollowingBack"
+      ? "var(--accent-rose)"
+      : tone === "mutual"
+        ? "var(--accent-green)"
+        : "var(--accent-blue)";
+
+  return (
+    <span
+      className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-bold text-sm"
+      style={{ backgroundColor: bgVar, color: colorVar }}
+      aria-hidden="true"
+    >
+      {username.charAt(0).toUpperCase()}
     </span>
   );
 }
@@ -281,17 +390,21 @@ export default function Page() {
   const notBackPercent =
     data && data.stats.followingCount > 0 ? 100 - mutualPercent : 0;
 
+  const containerMaxClass = data ? "max-w-5xl" : "max-w-3xl";
+
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Utility Bar */}
       <header
         className="sticky top-0 z-20 border-b backdrop-blur-sm"
         style={{
-          backgroundColor: "rgba(250, 248, 245, 0.92)",
+          backgroundColor: "var(--surface-header)",
           borderColor: "var(--line-hairline)",
         }}
       >
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div
+          className={`${containerMaxClass} mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 transition-[max-width] duration-200`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandMark />
             <span
@@ -310,8 +423,8 @@ export default function Page() {
               color: "var(--ink-secondary)",
             }}
           >
-            <IconShieldLock className="w-3.5 h-3.5 text-[#15803D]" />
-            <span>ในเครื่อง 100%</span>
+            <IconShieldLock className="w-3.5 h-3.5" />
+            <span style={{ color: "var(--accent-green)" }}>ในเครื่อง 100%</span>
           </div>
         </div>
       </header>
@@ -321,19 +434,25 @@ export default function Page() {
         {statusNotice || ""}
       </div>
       {statusNotice && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-sm font-medium shadow-md animate-proof-reveal flex items-center gap-2"
+        <div
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-sm font-medium animate-proof-reveal flex items-center gap-2 whitespace-nowrap max-w-[92vw]"
           style={{
             backgroundColor: "var(--ink-primary)",
             color: "var(--surface-sheet)",
+            boxShadow: "var(--shadow-toast)",
           }}
         >
-          <IconCheck className="w-4 h-4 text-[#4ADE80]" />
-          <span>{statusNotice}</span>
+          <span style={{ color: "var(--accent-green-bright)" }}>
+            <IconCheck className="w-4 h-4" />
+          </span>
+          <span className="truncate">{statusNotice}</span>
         </div>
       )}
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <main
+        className={`flex-1 w-full ${containerMaxClass} mx-auto px-4 sm:px-6 py-6 sm:py-10`}
+      >
         {!data ? (
           <div className="animate-proof-reveal space-y-6">
             {/* Heading */}
@@ -357,19 +476,19 @@ export default function Page() {
             {error && (
               <div
                 role="alert"
-                className="flex items-start justify-between gap-3 p-4 rounded-xl border text-sm"
+                className="flex items-center justify-between gap-2 pl-4 pr-1.5 py-1.5 rounded-xl border text-sm"
                 style={{
                   backgroundColor: "var(--surface-rose-tint)",
                   borderColor: "var(--line-rose)",
-                  color: "#9F1239",
+                  color: "var(--ink-rose-strong)",
                 }}
               >
-                <span>{error}</span>
+                <span className="py-2">{error}</span>
                 <button
                   type="button"
                   onClick={() => setError(null)}
                   aria-label="ปิดข้อความแจ้งเตือน"
-                  className="p-1 rounded-md cursor-pointer hover:bg-black/5 shrink-0"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer proof-btn-ghost shrink-0"
                 >
                   <IconX className="w-4 h-4" />
                 </button>
@@ -380,61 +499,67 @@ export default function Page() {
             <div
               role="tablist"
               aria-label="เลือกวิธีตรวจสอบ"
-              className="grid grid-cols-2 p-1 rounded-[14px] border"
+              className="grid grid-cols-2 p-1 rounded-[14px] border gap-1"
               style={{
                 backgroundColor: "var(--surface-subtle)",
                 borderColor: "var(--line-hairline)",
               }}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "upload"}
-                onClick={() => {
-                  setMode("upload");
-                  setError(null);
-                }}
-                className="min-h-[44px] px-3 py-2 rounded-[10px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                style={
-                  mode === "upload"
-                    ? {
-                        backgroundColor: "var(--surface-sheet)",
-                        color: "var(--ink-primary)",
-                        boxShadow: "0 1px 2px rgba(20,20,19,0.06)",
-                      }
-                    : { color: "var(--ink-secondary)" }
-                }
-              >
-                <IconUpload className="w-4 h-4" />
-                <span>อัปโหลด .zip / .json</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "instant"}
-                onClick={() => {
-                  setMode("instant");
-                  setError(null);
-                }}
-                className="min-h-[44px] px-3 py-2 rounded-[10px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                style={
-                  mode === "instant"
-                    ? {
-                        backgroundColor: "var(--surface-sheet)",
-                        color: "var(--ink-primary)",
-                        boxShadow: "0 1px 2px rgba(20,20,19,0.06)",
-                      }
-                    : { color: "var(--ink-secondary)" }
-                }
-              >
-                <IconBolt className="w-4 h-4" />
-                <span>เช็คทันที (ไม่ต้องรอ Export)</span>
-              </button>
+              {MODE_TABS.map((tab) => {
+                const selected = mode === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    id={`mode-tab-${tab.key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls={`mode-panel-${tab.key}`}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => {
+                      setMode(tab.key);
+                      setError(null);
+                    }}
+                    onKeyDown={(e) =>
+                      handleTabKeyDown(
+                        e,
+                        MODE_TABS.map((t) => t.key),
+                        tab.key,
+                        (k) => {
+                          setMode(k);
+                          setError(null);
+                        },
+                        "mode"
+                      )
+                    }
+                    className="min-h-[44px] px-3 py-2 rounded-[10px] text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: "var(--surface-sheet)",
+                            color: "var(--ink-primary)",
+                            boxShadow: "var(--shadow-active-tab)",
+                          }
+                        : { color: "var(--ink-secondary)" }
+                    }
+                  >
+                    {tab.key === "upload" ? (
+                      <IconUpload className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <IconBolt className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="sm:hidden">{tab.shortLabel}</span>
+                    <span className="hidden sm:inline">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Active Mode Sheet */}
             <section
+              id={`mode-panel-${mode}`}
+              role="tabpanel"
+              aria-labelledby={`mode-tab-${mode}`}
               className="rounded-[16px] border p-5 sm:p-7 space-y-5"
               style={{
                 backgroundColor: "var(--surface-sheet)",
@@ -507,13 +632,13 @@ export default function Page() {
                         {selectedFiles.map((file) => (
                           <li
                             key={`${file.name}-${file.size}`}
-                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-sm"
+                            className="flex items-center justify-between gap-2 pl-4 pr-1 py-1 rounded-xl border text-sm"
                             style={{
                               backgroundColor: "var(--surface-ground)",
                               borderColor: "var(--line-hairline)",
                             }}
                           >
-                            <span className="truncate font-medium">{file.name}</span>
+                            <span className="truncate font-medium py-2">{file.name}</span>
                             <button
                               type="button"
                               onClick={() =>
@@ -522,7 +647,7 @@ export default function Page() {
                                 )
                               }
                               aria-label={`ลบไฟล์ ${file.name}`}
-                              className="p-1.5 rounded-lg cursor-pointer hover:bg-black/5"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer proof-btn-ghost shrink-0"
                               style={{ color: "var(--ink-secondary)" }}
                             >
                               <IconX className="w-4 h-4" />
@@ -535,8 +660,11 @@ export default function Page() {
                         type="button"
                         disabled={loading}
                         onClick={() => void analyzeFiles(selectedFiles)}
-                        className="w-full min-h-[48px] px-5 py-3 rounded-xl font-semibold text-white transition-colors cursor-pointer disabled:opacity-60"
-                        style={{ backgroundColor: "var(--accent-rose)" }}
+                        className="w-full min-h-[48px] px-5 py-3 rounded-xl font-semibold transition-colors cursor-pointer disabled:opacity-60 proof-btn-rose"
+                        style={{
+                          backgroundColor: "var(--accent-rose)",
+                          color: "var(--ink-on-accent)",
+                        }}
                       >
                         {loading ? "กำลังอ่านและวิเคราะห์ไฟล์..." : "วิเคราะห์รายชื่อเลย"}
                       </button>
@@ -590,7 +718,14 @@ export default function Page() {
                           <strong>Format: JSON</strong> → กด Start export
                         </li>
                         <li>
-                          เมื่อพร้อมดาวน์โหลด ให้นำไฟล์ <code className="font-mono text-xs px-1 py-0.5 rounded bg-black/5">.zip</code> มาเลือกด้านบนได้เลย
+                          เมื่อพร้อมดาวน์โหลด ให้นำไฟล์{" "}
+                          <code
+                            className="font-mono text-xs px-1.5 py-0.5 rounded"
+                            style={{ backgroundColor: "var(--surface-code)" }}
+                          >
+                            .zip
+                          </code>{" "}
+                          มาเลือกด้านบนได้เลย
                         </li>
                       </ol>
                     </div>
@@ -600,8 +735,8 @@ export default function Page() {
                 <div className="space-y-6">
                   {/* Mobile & Desktop Bookmarklet */}
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
                         <h2 className="text-base font-bold" style={{ color: "var(--ink-primary)" }}>
                           Bookmarklet (ใช้ได้ทั้งมือถือและคอม)
                         </h2>
@@ -614,8 +749,11 @@ export default function Page() {
                         onClick={() =>
                           void copyToClipboard(BOOKMARKLET_CODE, "bookmarklet", "โค้ด Bookmarklet")
                         }
-                        className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold text-white inline-flex items-center gap-2 transition-colors cursor-pointer"
-                        style={{ backgroundColor: "var(--accent-rose)" }}
+                        className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer proof-btn-rose shrink-0"
+                        style={{
+                          backgroundColor: "var(--accent-rose)",
+                          color: "var(--ink-on-accent)",
+                        }}
                       >
                         {copiedKey === "bookmarklet" ? (
                           <IconCheck className="w-4 h-4" />
@@ -635,7 +773,12 @@ export default function Page() {
                       <li>กดปุ่ม <strong>Copy Bookmarklet</strong> ด้านบน</li>
                       <li>
                         สร้างบุ๊กมาร์กใหม่ใน Chrome/Safari ตั้งชื่อว่า{" "}
-                        <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-black/5">Check IG</code>{" "}
+                        <code
+                          className="font-mono text-xs px-1.5 py-0.5 rounded"
+                          style={{ backgroundColor: "var(--surface-code)" }}
+                        >
+                          Check IG
+                        </code>{" "}
                         แล้ววางโค้ดลงในช่อง <strong>URL</strong>
                       </li>
                       <li>
@@ -653,7 +796,14 @@ export default function Page() {
                         (ล็อกอินให้เรียบร้อย)
                       </li>
                       <li>
-                        พิมพ์ <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-black/5">Check IG</code> ในช่อง URL แล้วแตะเลือกบุ๊กมาร์ก — หน้าต่างผลลัพธ์จะเด้งขึ้นมาทันที
+                        พิมพ์{" "}
+                        <code
+                          className="font-mono text-xs px-1.5 py-0.5 rounded"
+                          style={{ backgroundColor: "var(--surface-code)" }}
+                        >
+                          Check IG
+                        </code>{" "}
+                        ในช่อง URL แล้วแตะเลือกบุ๊กมาร์ก — หน้าต่างผลลัพธ์จะเด้งขึ้นมาทันที
                       </li>
                     </ol>
                   </div>
@@ -675,7 +825,7 @@ export default function Page() {
                       onClick={() =>
                         void copyToClipboard(CONSOLE_SCRIPT, "console", "สคริปต์ Console")
                       }
-                      className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold border inline-flex items-center gap-2 transition-colors cursor-pointer hover:bg-black/[0.03]"
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold border inline-flex items-center gap-2 transition-colors cursor-pointer proof-btn-ghost shrink-0"
                       style={{
                         borderColor: "var(--line-strong)",
                         color: "var(--ink-primary)",
@@ -683,7 +833,9 @@ export default function Page() {
                       }}
                     >
                       {copiedKey === "console" ? (
-                        <IconCheck className="w-4 h-4 text-[#15803D]" />
+                        <span style={{ color: "var(--accent-green)" }}>
+                          <IconCheck className="w-4 h-4" />
+                        </span>
                       ) : (
                         <IconCopy className="w-4 h-4" />
                       )}
@@ -718,8 +870,11 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={handlePasteAnalyze}
-                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors cursor-pointer"
-                      style={{ backgroundColor: "var(--ink-primary)" }}
+                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: "var(--ink-primary)",
+                        color: "var(--surface-sheet)",
+                      }}
                     >
                       วิเคราะห์จาก JSON
                     </button>
@@ -729,7 +884,7 @@ export default function Page() {
             </section>
           </div>
         ) : (
-          /* Results View: Light-Table Proof Sheet */
+          /* Results View: Light-Table Proof Sheet (2-col on lg+) */
           <div className="animate-proof-reveal space-y-5">
             {/* Top Action Row */}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -740,7 +895,7 @@ export default function Page() {
                   setSelectedFiles([]);
                   setError(null);
                 }}
-                className="min-h-[44px] px-4 py-2 rounded-full border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors hover:bg-black/[0.03]"
+                className="min-h-[44px] px-4 py-2 rounded-full border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors proof-btn-ghost"
                 style={{
                   backgroundColor: "var(--surface-sheet)",
                   borderColor: "var(--line-hairline)",
@@ -754,7 +909,7 @@ export default function Page() {
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="min-h-[44px] px-4 py-2 rounded-full border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors hover:bg-black/[0.03]"
+                className="min-h-[44px] px-4 py-2 rounded-full border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors proof-btn-ghost"
                 style={{
                   backgroundColor: "var(--surface-sheet)",
                   borderColor: "var(--line-hairline)",
@@ -766,363 +921,377 @@ export default function Page() {
               </button>
             </div>
 
-            {/* Signature Move: Calibrated Proportion Proof Bar */}
-            <section
-              aria-label="สรุปสัดส่วนการติดตาม"
-              className="rounded-[16px] border p-5 sm:p-6 space-y-5"
-              style={{
-                backgroundColor: "var(--surface-sheet)",
-                borderColor: "var(--line-hairline)",
-              }}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h1
-                  className="text-xl sm:text-2xl font-bold tracking-[-0.02em]"
-                  style={{ color: "var(--ink-primary)" }}
-                >
-                  สรุปผลบัญชีของคุณ
-                </h1>
-                <span
-                  className="text-sm font-semibold tabular-nums"
-                  style={{ color: "var(--accent-rose)" }}
-                >
-                  ไม่ฟอลกลับ {notBackPercent}% ของที่คุณติดตาม
-                </span>
-              </div>
-
-              {/* Calibrated Proportion Bar */}
-              <div className="space-y-2">
-                <div
-                  className="h-3 w-full rounded-full overflow-hidden flex"
-                  style={{ backgroundColor: "var(--surface-subtle)" }}
-                  role="img"
-                  aria-label={`ฟอลกันและกัน ${mutualPercent} เปอร์เซ็นต์, ไม่ฟอลกลับ ${notBackPercent} เปอร์เซ็นต์`}
-                >
-                  <div
-                    className="h-full transition-all duration-300"
-                    style={{
-                      width: `${mutualPercent}%`,
-                      backgroundColor: "var(--accent-green)",
-                    }}
-                  />
-                  <div
-                    className="h-full transition-all duration-300"
-                    style={{
-                      width: `${notBackPercent}%`,
-                      backgroundColor: "var(--accent-rose)",
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-xs font-medium tabular-nums">
-                  <span className="inline-flex items-center gap-1.5" style={{ color: "var(--accent-green)" }}>
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--accent-green)" }} />
-                    ฟอลกันและกัน {data.stats.mutualCount.toLocaleString()} ({mutualPercent}%)
-                  </span>
-                  <span className="inline-flex items-center gap-1.5" style={{ color: "var(--accent-rose)" }}>
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--accent-rose)" }} />
-                    ไม่ฟอลกลับ {data.stats.notFollowingBackCount.toLocaleString()} ({notBackPercent}%)
-                  </span>
-                </div>
-              </div>
-
-              {/* Crisp 3-Column Tabular Summary */}
-              <div
-                className="grid grid-cols-3 divide-x pt-4 border-t text-center"
+            <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] lg:items-start gap-5 lg:gap-6">
+              {/* Signature Move: Calibrated Proportion Proof Bar */}
+              <section
+                aria-label="สรุปสัดส่วนการติดตาม"
+                className="rounded-[16px] border p-5 sm:p-6 space-y-5 lg:sticky lg:top-24"
                 style={{
+                  backgroundColor: "var(--surface-sheet)",
                   borderColor: "var(--line-hairline)",
                 }}
               >
-                <div className="px-2">
-                  <div className="text-xs font-medium mb-0.5" style={{ color: "var(--ink-secondary)" }}>
-                    Following
-                  </div>
-                  <div className="text-xl sm:text-2xl font-bold tabular-nums" style={{ color: "var(--ink-primary)" }}>
-                    {data.stats.followingCount.toLocaleString()}
-                  </div>
-                </div>
-                <div className="px-2" style={{ borderColor: "var(--line-hairline)" }}>
-                  <div className="text-xs font-medium mb-0.5" style={{ color: "var(--ink-secondary)" }}>
-                    Followers
-                  </div>
-                  <div className="text-xl sm:text-2xl font-bold tabular-nums" style={{ color: "var(--accent-blue)" }}>
-                    {data.stats.followersCount.toLocaleString()}
-                  </div>
-                </div>
-                <div className="px-2" style={{ borderColor: "var(--line-hairline)" }}>
-                  <div className="text-xs font-medium mb-0.5" style={{ color: "var(--accent-rose)" }}>
-                    ไม่ฟอลกลับ
-                  </div>
-                  <div className="text-xl sm:text-2xl font-bold tabular-nums" style={{ color: "var(--accent-rose)" }}>
-                    {data.stats.notFollowingBackCount.toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Contact-Sheet Proof List */}
-            <section
-              className="rounded-[16px] border overflow-hidden"
-              style={{
-                backgroundColor: "var(--surface-sheet)",
-                borderColor: "var(--line-hairline)",
-              }}
-            >
-              {/* Filter Tabs */}
-              <div
-                role="tablist"
-                aria-label="หมวดหมู่รายชื่อ"
-                className="flex border-b overflow-x-auto"
-                style={{ borderColor: "var(--line-hairline)" }}
-              >
-                {(
-                  [
-                    {
-                      key: "notFollowingBack",
-                      label: "ไม่ฟอลกลับ",
-                      count: data.stats.notFollowingBackCount,
-                      color: "var(--accent-rose)",
-                    },
-                    {
-                      key: "mutual",
-                      label: "ฟอลกันและกัน",
-                      count: data.stats.mutualCount,
-                      color: "var(--accent-green)",
-                    },
-                    {
-                      key: "fans",
-                      label: "เขาฟอลเราฝ่ายเดียว",
-                      count: data.stats.fansCount,
-                      color: "var(--accent-blue)",
-                    },
-                  ] as const
-                ).map((tab) => {
-                  const active = activeResultTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => {
-                        setActiveResultTab(tab.key);
-                        setCurrentPage(1);
-                      }}
-                      className="flex-1 min-w-[130px] min-h-[48px] px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
-                      style={{
-                        borderColor: active ? tab.color : "transparent",
-                        color: active ? "var(--ink-primary)" : "var(--ink-secondary)",
-                        backgroundColor: active ? "var(--surface-sheet)" : "var(--surface-ground)",
-                      }}
-                    >
-                      <span>{tab.label}</span>
-                      <span
-                        className="text-xs px-2 py-0.5 rounded-full tabular-nums font-semibold"
-                        style={{
-                          backgroundColor: active ? "var(--surface-subtle)" : "rgba(0,0,0,0.05)",
-                          color: active ? tab.color : "var(--ink-secondary)",
-                        }}
-                      >
-                        {tab.count.toLocaleString()}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Search Bar */}
-              <div
-                className="p-4 border-b"
-                style={{ borderColor: "var(--line-hairline)" }}
-              >
-                <div className="relative">
-                  <span
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: "var(--ink-muted)" }}
+                <div className="space-y-1">
+                  <h1
+                    className="text-xl sm:text-2xl font-bold tracking-[-0.02em]"
+                    style={{ color: "var(--ink-primary)" }}
                   >
-                    <IconSearch className="w-4 h-4" />
-                  </span>
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    placeholder="ค้นหา username หรือชื่อ..."
-                    aria-label="ค้นหารายชื่อ"
-                    className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border text-sm"
-                    style={{
-                      backgroundColor: "var(--surface-ground)",
-                      borderColor: "var(--line-hairline)",
-                      color: "var(--ink-primary)",
-                    }}
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setCurrentPage(1);
-                      }}
-                      aria-label="ล้างคำค้นหา"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg cursor-pointer hover:bg-black/5"
-                      style={{ color: "var(--ink-secondary)" }}
-                    >
-                      <IconX className="w-4 h-4" />
-                    </button>
-                  )}
+                    สรุปผลบัญชีของคุณ
+                  </h1>
+                  <p
+                    className="text-sm font-semibold tabular-nums"
+                    style={{ color: "var(--accent-rose)" }}
+                  >
+                    ไม่ฟอลกลับ {notBackPercent}% ของที่คุณติดตาม
+                  </p>
                 </div>
-              </div>
 
-              {/* Proof List Rows */}
-              {pageUsers.length === 0 ? (
-                <div className="py-14 px-6 text-center space-y-1">
-                  <p className="font-semibold text-base" style={{ color: "var(--ink-primary)" }}>
-                    ไม่พบรายชื่อในหมวดนี้
-                  </p>
-                  <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
-                    {searchQuery
-                      ? `ไม่มีบัญชีที่ตรงกับ "${searchQuery}"`
-                      : "ไม่มีรายชื่อที่ตรงเงื่อนไขนี้"}
-                  </p>
+                {/* Calibrated Proportion Bar */}
+                <div className="space-y-2.5">
+                  <div
+                    className="h-3 w-full rounded-full overflow-hidden flex"
+                    style={{ backgroundColor: "var(--surface-subtle)" }}
+                    role="img"
+                    aria-label={`ฟอลกันและกัน ${mutualPercent} เปอร์เซ็นต์, ไม่ฟอลกลับ ${notBackPercent} เปอร์เซ็นต์`}
+                  >
+                    <div
+                      className="h-full transition-all duration-300 motion-bar"
+                      style={{
+                        width: `${mutualPercent}%`,
+                        backgroundColor: "var(--accent-green)",
+                      }}
+                    />
+                    <div
+                      className="h-full transition-all duration-300 motion-bar"
+                      style={{
+                        width: `${notBackPercent}%`,
+                        backgroundColor: "var(--accent-rose)",
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium tabular-nums">
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      style={{ color: "var(--accent-green)" }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: "var(--accent-green)" }}
+                      />
+                      ฟอลกัน {data.stats.mutualCount.toLocaleString()} ({mutualPercent}%)
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      style={{ color: "var(--accent-rose)" }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: "var(--accent-rose)" }}
+                      />
+                      ไม่ฟอลกลับ {data.stats.notFollowingBackCount.toLocaleString()} ({notBackPercent}%)
+                    </span>
+                  </div>
                 </div>
-              ) : (
-                <ul className="divide-y" style={{ borderColor: "var(--line-hairline)" }}>
-                  {pageUsers.map((user, idx) => {
-                    const rowNumber = String((safePage - 1) * PAGE_SIZE + idx + 1).padStart(3, "0");
-                    const dateText = formatThaiDate(user.timestamp);
-                    const initial = user.username.charAt(0).toUpperCase();
+
+                {/* Crisp 3-Column Tabular Summary */}
+                <div
+                  className="grid grid-cols-3 pt-4 border-t text-center"
+                  style={{ borderColor: "var(--line-hairline)" }}
+                >
+                  <div className="px-1 sm:px-2">
+                    <div className="text-[11px] sm:text-xs font-medium mb-0.5" style={{ color: "var(--ink-secondary)" }}>
+                      Following
+                    </div>
+                    <div
+                      className="text-lg sm:text-2xl font-bold tabular-nums"
+                      style={{ color: "var(--ink-primary)" }}
+                    >
+                      {data.stats.followingCount.toLocaleString()}
+                    </div>
+                  </div>
+                  <div
+                    className="px-1 sm:px-2 border-l"
+                    style={{ borderColor: "var(--line-hairline)" }}
+                  >
+                    <div className="text-[11px] sm:text-xs font-medium mb-0.5" style={{ color: "var(--ink-secondary)" }}>
+                      Followers
+                    </div>
+                    <div
+                      className="text-lg sm:text-2xl font-bold tabular-nums"
+                      style={{ color: "var(--accent-blue)" }}
+                    >
+                      {data.stats.followersCount.toLocaleString()}
+                    </div>
+                  </div>
+                  <div
+                    className="px-1 sm:px-2 border-l"
+                    style={{ borderColor: "var(--line-hairline)" }}
+                  >
+                    <div className="text-[11px] sm:text-xs font-medium mb-0.5" style={{ color: "var(--accent-rose)" }}>
+                      ไม่ฟอลกลับ
+                    </div>
+                    <div
+                      className="text-lg sm:text-2xl font-bold tabular-nums"
+                      style={{ color: "var(--accent-rose)" }}
+                    >
+                      {data.stats.notFollowingBackCount.toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Contact-Sheet Proof List */}
+              <section
+                className="rounded-[16px] border overflow-hidden min-w-0"
+                style={{
+                  backgroundColor: "var(--surface-sheet)",
+                  borderColor: "var(--line-hairline)",
+                }}
+              >
+                {/* Filter Tabs (fits cleanly on 375px without horizontal scroll) */}
+                <div
+                  role="tablist"
+                  aria-label="หมวดหมู่รายชื่อ"
+                  className="grid grid-cols-3 border-b"
+                  style={{ borderColor: "var(--line-hairline)" }}
+                >
+                  {RESULT_TABS.map((tab) => {
+                    const active = activeResultTab === tab.key;
+                    const count =
+                      tab.key === "notFollowingBack"
+                        ? data.stats.notFollowingBackCount
+                        : tab.key === "mutual"
+                          ? data.stats.mutualCount
+                          : data.stats.fansCount;
 
                     return (
-                      <li
-                        key={user.username}
-                        className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 transition-colors hover:bg-[#FAF8F5]"
-                        style={{ borderColor: "var(--line-hairline)" }}
+                      <button
+                        key={tab.key}
+                        id={`result-tab-${tab.key}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        aria-controls={`result-panel-${tab.key}`}
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => {
+                          setActiveResultTab(tab.key);
+                          setCurrentPage(1);
+                        }}
+                        onKeyDown={(e) =>
+                          handleTabKeyDown(
+                            e,
+                            RESULT_TABS.map((t) => t.key),
+                            tab.key,
+                            (k) => {
+                              setActiveResultTab(k);
+                              setCurrentPage(1);
+                            },
+                            "result"
+                          )
+                        }
+                        className="min-h-[48px] px-1.5 sm:px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2"
+                        style={{
+                          borderColor: active ? tab.colorVar : "transparent",
+                          color: active ? "var(--ink-primary)" : "var(--ink-secondary)",
+                          backgroundColor: active ? "var(--surface-sheet)" : "var(--surface-ground)",
+                        }}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className="text-xs font-medium tabular-nums w-7 shrink-0 hidden sm:inline-block"
-                            style={{ color: "var(--ink-muted)" }}
+                        <span className="sm:hidden truncate max-w-full">{tab.shortLabel}</span>
+                        <span className="hidden sm:inline truncate">{tab.label}</span>
+                        <span
+                          className="text-[11px] sm:text-xs px-2 py-0.5 rounded-full tabular-nums font-semibold"
+                          style={{
+                            backgroundColor: active
+                              ? "var(--surface-subtle)"
+                              : "var(--surface-badge-idle)",
+                            color: active ? tab.colorVar : "var(--ink-secondary)",
+                          }}
+                        >
+                          {count.toLocaleString()}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  id={`result-panel-${activeResultTab}`}
+                  role="tabpanel"
+                  aria-labelledby={`result-tab-${activeResultTab}`}
+                >
+                  {/* Search Bar */}
+                  <div
+                    className="p-3 sm:p-4 border-b"
+                    style={{ borderColor: "var(--line-hairline)" }}
+                  >
+                    <div className="relative">
+                      <span
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        style={{ color: "var(--ink-muted)" }}
+                      >
+                        <IconSearch className="w-4 h-4" />
+                      </span>
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          setCurrentPage(1);
+                        }}
+                        placeholder="ค้นหา username หรือชื่อ..."
+                        aria-label="ค้นหารายชื่อ"
+                        className="w-full min-h-[44px] pl-10 pr-12 py-2 rounded-xl border text-sm"
+                        style={{
+                          backgroundColor: "var(--surface-ground)",
+                          borderColor: "var(--line-hairline)",
+                          color: "var(--ink-primary)",
+                        }}
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery("");
+                            setCurrentPage(1);
+                          }}
+                          aria-label="ล้างคำค้นหา"
+                          className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer proof-btn-ghost"
+                          style={{ color: "var(--ink-secondary)" }}
+                        >
+                          <IconX className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Proof List Rows */}
+                  {pageUsers.length === 0 ? (
+                    <div className="py-14 px-6 text-center space-y-1">
+                      <p className="font-semibold text-base" style={{ color: "var(--ink-primary)" }}>
+                        ไม่พบรายชื่อในหมวดนี้
+                      </p>
+                      <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
+                        {searchQuery
+                          ? `ไม่มีบัญชีที่ตรงกับ "${searchQuery}"`
+                          : "ไม่มีรายชื่อที่ตรงเงื่อนไขนี้"}
+                      </p>
+                    </div>
+                  ) : (
+                    <ul className="divide-y" style={{ borderColor: "var(--line-hairline)" }}>
+                      {pageUsers.map((user, idx) => {
+                        const rowNumber = String((safePage - 1) * PAGE_SIZE + idx + 1).padStart(
+                          3,
+                          "0"
+                        );
+                        const dateText = formatThaiDate(user.timestamp);
+
+                        return (
+                          <li
+                            key={user.username}
+                            className="px-3 sm:px-5 py-3 flex items-center justify-between gap-2.5 sm:gap-3 transition-colors proof-row"
+                            style={{ borderColor: "var(--line-hairline)" }}
                           >
-                            {rowNumber}
-                          </span>
+                            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                              <span
+                                className="text-xs font-medium tabular-nums w-7 shrink-0 hidden sm:inline-block"
+                                style={{ color: "var(--ink-muted)" }}
+                              >
+                                {rowNumber}
+                              </span>
 
-                          {user.profilePic ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={user.profilePic}
-                              alt={user.username}
-                              referrerPolicy="no-referrer"
-                              className="w-10 h-10 rounded-full object-cover shrink-0 border"
-                              style={{ borderColor: "var(--line-hairline)" }}
-                            />
-                          ) : (
-                            <span
-                              className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-bold text-sm"
-                              style={{
-                                backgroundColor:
-                                  activeResultTab === "notFollowingBack"
-                                    ? "var(--surface-rose-tint)"
-                                    : activeResultTab === "mutual"
-                                      ? "var(--surface-green-tint)"
-                                      : "var(--surface-blue-tint)",
-                                color:
-                                  activeResultTab === "notFollowingBack"
-                                    ? "var(--accent-rose)"
-                                    : activeResultTab === "mutual"
-                                      ? "var(--accent-green)"
-                                      : "var(--accent-blue)",
-                              }}
-                              aria-hidden="true"
-                            >
-                              {initial}
-                            </span>
-                          )}
+                              <UserAvatar
+                                username={user.username}
+                                profilePic={user.profilePic}
+                                tone={activeResultTab}
+                              />
 
-                          <div className="min-w-0">
+                              <div className="min-w-0">
+                                <a
+                                  href={user.profileLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block font-semibold text-sm sm:text-[15px] truncate hover:underline"
+                                  style={{ color: "var(--ink-primary)" }}
+                                >
+                                  @{user.username}
+                                </a>
+                                <span
+                                  className="block text-xs truncate"
+                                  style={{ color: "var(--ink-secondary)" }}
+                                >
+                                  {user.fullName ||
+                                    (dateText ? `ติดตามเมื่อ ${dateText}` : "Instagram")}
+                                </span>
+                              </div>
+                            </div>
+
                             <a
                               href={user.profileLink}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="block font-semibold text-sm sm:text-[15px] truncate hover:underline"
-                              style={{ color: "var(--ink-primary)" }}
+                              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                              style={{
+                                backgroundColor: "var(--surface-blue-tint)",
+                                color: "var(--accent-blue)",
+                              }}
                             >
-                              @{user.username}
+                              <span>ดูโปรไฟล์</span>
+                              <IconExternal className="w-3.5 h-3.5" />
                             </a>
-                            <span
-                              className="block text-xs truncate"
-                              style={{ color: "var(--ink-secondary)" }}
-                            >
-                              {user.fullName || (dateText ? `ติดตามเมื่อ ${dateText}` : "Instagram")}
-                            </span>
-                          </div>
-                        </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
 
-                        <a
-                          href={user.profileLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[40px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
-                          style={{
-                            backgroundColor: "var(--surface-blue-tint)",
-                            color: "var(--accent-blue)",
-                          }}
-                        >
-                          <span>ดูโปรไฟล์</span>
-                          <IconExternal className="w-3.5 h-3.5" />
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                  {/* Pagination */}
+                  {totalPages > 1 && (
+                    <div
+                      className="px-3 sm:px-5 py-3.5 border-t flex items-center justify-between gap-2"
+                      style={{
+                        borderColor: "var(--line-hairline)",
+                        backgroundColor: "var(--surface-ground)",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        className="min-h-[44px] px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed proof-btn-ghost"
+                        style={{
+                          backgroundColor: "var(--surface-sheet)",
+                          borderColor: "var(--line-hairline)",
+                          color: "var(--ink-primary)",
+                        }}
+                      >
+                        ก่อนหน้า
+                      </button>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div
-                  className="px-4 sm:px-5 py-3.5 border-t flex items-center justify-between gap-2"
-                  style={{
-                    borderColor: "var(--line-hairline)",
-                    backgroundColor: "var(--surface-ground)",
-                  }}
-                >
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="min-h-[44px] px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{
-                      backgroundColor: "var(--surface-sheet)",
-                      borderColor: "var(--line-hairline)",
-                      color: "var(--ink-primary)",
-                    }}
-                  >
-                    ก่อนหน้า
-                  </button>
+                      <span
+                        className="text-xs sm:text-sm font-medium tabular-nums"
+                        style={{ color: "var(--ink-secondary)" }}
+                      >
+                        หน้า {safePage} / {totalPages}
+                      </span>
 
-                  <span
-                    className="text-xs sm:text-sm font-medium tabular-nums"
-                    style={{ color: "var(--ink-secondary)" }}
-                  >
-                    หน้า {safePage} / {totalPages}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="min-h-[44px] px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{
-                      backgroundColor: "var(--surface-sheet)",
-                      borderColor: "var(--line-hairline)",
-                      color: "var(--ink-primary)",
-                    }}
-                  >
-                    ถัดไป
-                  </button>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        className="min-h-[44px] px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed proof-btn-ghost"
+                        style={{
+                          backgroundColor: "var(--surface-sheet)",
+                          borderColor: "var(--line-hairline)",
+                          color: "var(--ink-primary)",
+                        }}
+                      >
+                        ถัดไป
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </section>
+              </section>
+            </div>
           </div>
         )}
       </main>
