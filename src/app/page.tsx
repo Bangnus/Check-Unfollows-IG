@@ -833,6 +833,14 @@ export default function Page() {
                       </h2>
                       <p className="text-xs sm:text-sm" style={{ color: "var(--ink-secondary)" }}>
                         เปิด instagram.com → กด F12 → แท็บ Console → วางโค้ดแล้วกด Enter
+                        {" "}(ถ้าวางไม่ได้ ให้<strong>เปลี่ยนภาษาเป็นอังกฤษ EN</strong> พิมพ์{" "}
+                        <code
+                          className="font-mono text-xs px-1.5 py-0.5 rounded"
+                          style={{ backgroundColor: "var(--surface-code)" }}
+                        >
+                          allow pasting
+                        </code>{" "}
+                        กด Enter ก่อน 1 ครั้ง แล้วค่อยวางโค้ด)
                       </p>
                     </div>
                     <button

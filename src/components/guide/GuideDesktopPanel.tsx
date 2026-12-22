@@ -60,8 +60,10 @@ export function GuideDesktopPanel({ copiedKey, onCopy }: GuideDesktopPanelProps)
           กดปุ่ม <CodeToken>F12</CodeToken> (หรือคลิกขวา → Inspect) แล้วเลือกแท็บ <strong>Console</strong>
         </StepRow>
         <StepRow title="วางสคริปต์แล้วกด Enter">
-          วางโค้ดที่คัดลอกไว้ลงใน Console แล้วกด <strong>Enter</strong> (ถ้า Chrome เตือนเรื่องวางโค้ด ให้พิมพ์{" "}
-          <CodeToken>allow pasting</CodeToken> แล้วกด Enter ก่อน 1 ครั้ง)
+          วางโค้ดที่คัดลอกไว้ลงใน Console แล้วกด <strong>Enter</strong> (ถ้า Chrome เตือนเรื่องวางโค้ด
+          ให้<strong>เปลี่ยนภาษาคีย์บอร์ดเป็นอังกฤษ (EN)</strong> แล้วพิมพ์{" "}
+          <CodeToken>allow pasting</CodeToken> กด Enter ก่อน 1 ครั้ง จากนั้นค่อยวางโค้ด{" "}
+          <CodeToken>Ctrl + V</CodeToken> แล้วกด Enter)
         </StepRow>
         <StepRow title="ดูผลแบบเต็มในเว็บนี้ (ไม่บังคับ)">
           เมื่อหน้าต่างผลลัพธ์เด้งขึ้นมาบนหน้า IG สามารถกดปุ่ม <strong>Copy JSON</strong> แล้วนำกลับมาวางในแท็บ{" "}
